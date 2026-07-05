@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tints & Shades Generator</title>
+  <style>
+    /* Google Font Import */
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    /* Design Tokens - Dynamically mapped to Figma Themes */
+    :root {
+      /* Default dark mode fallback values */
+      --bg-dark: var(--figma-color-bg, #121214);
+      --bg-card: var(--figma-color-bg-secondary, #1a1a1f);
+      --bg-input: var(--figma-color-bg-tertiary, #232329);
+      --border-color: var(--figma-color-border, #2e2e36);
+      --border-focus: var(--figma-color-bg-brand, #a855f7);
+      --primary: var(--figma-color-bg-brand, #9333ea);
+      --primary-hover: var(--figma-color-bg-brand-hover, var(--primary));
+      --accent: #3b82f6;
+      --accent-hover: #60a5fa;
+      --text-primary: var(--figma-color-text, #f3f4f6);
+      --text-secondary: var(--figma-color-text-secondary, #9ca3af);
+      --text-muted: var(--figma-color-text-tertiary, #6b7280);
+      --error: #ef4444;
+      --success: #22c55e;
+      --font-family: 'Inter', sans-serif;
+    }
+
+    /* Light mode custom overrides */
+    html.figma-light {
+      --error: #dc2626;
+      --success: #16a34a;
+    }
+
+    /* Core Styles */
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-primary);
+      font-family: var(--font-family);
+      margin: 0;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      height: 580px;
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+
+
+    /* Selection Pill Badge */
+    #selectionPill {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background: rgba(59, 130, 246, 0.15);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      color: #3b82f6;
+      padding: 4px 8px;
+      border-radius: 12px;
+      font-size: 10px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      animation: fadeIn 0.3s ease;
+    }
+
+    html.figma-dark #selectionPill {
+      color: #93c5fd;
+    }
+
+    #selectionPill:hover {
+      background: rgba(59, 130, 246, 0.25);
+      border-color: rgba(59, 130, 246, 0.5);
+      transform: translateY(-1px);
+    }
+
+    #selectionPill svg {
+      width: 10px;
+      height: 10px;
+    }
+
+    /* Section Containers */
+    .section-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 8px;
+      margin-top: 0;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    /* Styled Input Fields */
+    .color-swatch-container {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      border: 2px solid var(--border-color);
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      flex-shrink: 0;
+      transition: border-color 0.2s ease;
+    }
+
+    .color-swatch-container:hover {
+      border-color: var(--border-focus);
+    }
+
+    .color-swatch-preview {
+      width: 100%;
+      height: 100%;
+    }
+
+    #colorPicker {
+      position: absolute;
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      top: 0;
+      left: 0;
+      cursor: pointer;
+    }
+
+    .text-input {
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      border-radius: 8px;
+      height: 44px;
+      padding: 0 12px;
+      font-family: var(--font-family);
+      font-size: 13px;
+      width: 100%;
+      outline: none;
+      transition: all 0.2s ease;
+    }
+
+    .text-input:focus {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.2);
+    }
+
+    .text-input.invalid {
+      border-color: var(--error);
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2);
+    }
+
+    /* Steps Slider styling */
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .slider-container {
+      flex-grow: 1;
+      display: flex;
+      align-items: center;
+    }
+
+    .steps-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 16px;
+      background: transparent;
+      outline: none;
+      margin: 0;
+    }
+
+    .steps-slider::-webkit-slider-runnable-track {
+      width: 100%;
+      height: 6px;
+      background: var(--bg-input);
+      border-radius: 3px;
+    }
+
+    .steps-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--primary);
+      cursor: pointer;
+      margin-top: -5px; /* Centers thumb vertically: (track_height/2) - (thumb_height/2) */
+      transition: background 0.15s ease;
+    }
+
+    .steps-slider::-webkit-slider-thumb:hover {
+      background: var(--primary-hover);
+    }
+
+    .steps-slider::-moz-range-track {
+      width: 100%;
+      height: 6px;
+      background: var(--bg-input);
+      border-radius: 3px;
+    }
+
+    .steps-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border: none;
+      border-radius: 50%;
+      background: var(--primary);
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .steps-slider::-moz-range-thumb:hover {
+      background: var(--primary-hover);
+    }
+
+    .steps-value-badge {
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      min-width: 28px;
+      text-align: center;
+    }
+
+    /* Live Preview Section */
+    .preview-container {
+      flex-grow: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0; /* Ensures container can shrink and enable scroll */
+      margin-bottom: 16px;
+    }
+
+    /* Horizontal Ribbon of colors */
+    .color-ribbon {
+      height: 20px;
+      display: flex;
+      border-radius: 6px;
+      overflow: hidden;
+      margin-bottom: 12px;
+      flex-shrink: 0;
+      border: 1px solid var(--border-color);
+    }
+
+    .ribbon-step {
+      flex-grow: 1;
+      height: 100%;
+    }
+
+    /* Scrollable swatches detail grid */
+    .swatches-list {
+      flex-grow: 1;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+      align-items: start;
+      gap: 8px;
+      padding-right: 4px;
+    }
+
+    /* Custom Scrollbar */
+    .swatches-list::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .swatches-list::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .swatches-list::-webkit-scrollbar-thumb {
+      background-color: var(--border-color);
+      border-radius: 3px;
+    }
+
+    /* Individual Swatch Grid Card */
+    .swatch-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      position: relative;
+    }
+
+    .swatch-card:hover {
+      border-color: var(--figma-color-border-strong, rgba(255, 255, 255, 0.15));
+      background-color: var(--figma-color-bg-hover, rgba(255, 255, 255, 0.02));
+      transform: translateY(-2px);
+    }
+
+    html.figma-light .swatch-card:hover {
+      border-color: rgba(0, 0, 0, 0.15);
+      background-color: rgba(0, 0, 0, 0.02);
+    }
+
+    .swatch-card.base-swatch {
+      border: 2px solid var(--primary);
+      padding: 5px; /* Offset padding to prevent size shifts: 5px + 2px = 7px */
+    }
+
+    .swatch-card.base-swatch .swatch-name {
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .swatch-color-preview {
+      width: 100%;
+      height: 48px;
+      border-radius: 6px;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    html.figma-light .swatch-color-preview {
+      border: 1px solid rgba(0, 0, 0, 0.1);
+    }
+
+    .swatch-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    .swatch-name {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+      width: 100%;
+      text-align: center;
+    }
+
+    .swatch-hex {
+      font-size: 9px;
+      color: var(--text-secondary);
+      font-family: monospace;
+      text-transform: uppercase;
+      text-align: center;
+    }
+
+    .swatch-copy-overlay {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      right: 6px;
+      height: 48px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      color: white;
+    }
+
+    .swatch-card:hover .swatch-copy-overlay {
+      opacity: 1;
+    }
+
+    /* Actions Bottom Bar */
+    .actions-footer {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .button-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      font-family: var(--font-family);
+      font-size: 12px;
+      font-weight: 600;
+      height: 38px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      outline: none;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background-color: var(--primary);
+      color: var(--figma-color-text-onbrand, white);
+      flex-grow: 1;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--primary-hover);
+      filter: brightness(1.1);
+    }
+
+    .btn-secondary {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      flex-grow: 1;
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--figma-color-bg-hover, #3f3f46);
+      border-color: var(--border-color);
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background-color: var(--figma-color-bg-inverse, #27272a);
+      color: var(--figma-color-text-inverse, #f4f4f5);
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 500;
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--border-color);
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    .toast-icon {
+      color: var(--success);
+      display: flex;
+      align-items: center;
+    }
+
+    /* Animations */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <!-- Color Selector & Base Settings -->
+  <div class="form-group">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+      <label class="section-title" style="margin: 0;">Base Color</label>
+      <div id="selectionPill" title="Click to use selection color">
+        <svg fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+          <path fill-rule="evenodd" d="M4 2a2 2 0 00-2 2v11a3 3 0 106 0V4a2 2 0 00-2-2H4zm1 9h1a1 1 0 100-2H5v2zm2-4a1 1 0 01-1 1H5V6h1a1 1 0 011 1zm4-1a2 2 0 00-2 2v11a3 3 0 106 0V6a2 2 0 00-2-2h-2zm1 9h1a1 1 0 100-2h-1v2zm2-4a1 1 0 01-1 1h-1V6h1a1 1 0 011 1z" clip-rule="evenodd"></path>
+        </svg>
+        <span id="selectionText">Selection</span>
+      </div>
+    </div>
+    <div class="input-row">
+      <div class="color-swatch-container" id="colorSwatchWrapper">
+        <div class="color-swatch-preview" id="colorSwatch"></div>
+        <input type="color" id="colorPicker" value="#6366F1">
+      </div>
+      <input type="text" class="text-input" id="colorInput" value="#6366F1" placeholder="#HEX" maxlength="7">
+    </div>
+  </div>
+
+  <!-- Configuration Sliders -->
+  <div class="form-group">
+    <div class="slider-row">
+      <div style="flex-grow: 1;">
+        <label class="section-title">Steps (each side)</label>
+        <div class="slider-container">
+          <input type="range" class="steps-slider" id="stepsInput" min="2" max="10" value="5">
+        </div>
+      </div>
+      <div class="steps-value-badge" id="stepsValue">5</div>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label class="section-title">Palette Name</label>
+    <input type="text" class="text-input" id="paletteNameInput" value="Primary Color" placeholder="Enter palette name">
+  </div>
+
+  <!-- Palette Preview -->
+  <div class="preview-container">
+    <label class="section-title">Palette Preview</label>
+    
+    <!-- Seamless Gradient Ribbon -->
+    <div class="color-ribbon" id="colorRibbon"></div>
+    
+    <!-- Details List -->
+    <div class="swatches-list" id="swatchesList"></div>
+  </div>
+
+  <!-- Primary Actions -->
+  <footer class="actions-footer">
+    <div class="button-row">
+      <button class="btn btn-secondary" id="btnSwatches">
+        <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+        </svg>
+        Create Swatches
+      </button>
+      <button class="btn btn-primary" id="btnStyles">
+        <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M8 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-2m-4-1v8m0 0l3-3m-3 3L9 8m-5 5h2.586a1 1 0 01.707.293l2.414 2.414a1 1 0 00.707.293h3.172a1 1 0 00.707-.293l2.414-2.414a1 1 0 01.707-.293H20"></path>
+        </svg>
+        Save Styles
+      </button>
+    </div>
+  </footer>
+
+  <!-- Notification Toast -->
+  <div class="toast" id="copyToast">
+    <div class="toast-icon">
+      <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path>
+      </svg>
+    </div>
+    <span id="toastMessage">Copied!</span>
+  </div>
+
+  <script>
+    // State management
+    let state = {
+      baseHex: '#6366F1',
+      steps: 5,
+      paletteName: 'Primary Color',
+      colors: [],
+      detectedFigmaColor: null
+    };
+
+    // DOM cache
+    const colorInput = document.getElementById('colorInput');
+    const colorPicker = document.getElementById('colorPicker');
+    const colorSwatch = document.getElementById('colorSwatch');
+    const stepsInput = document.getElementById('stepsInput');
+    const stepsValue = document.getElementById('stepsValue');
+    const paletteNameInput = document.getElementById('paletteNameInput');
+    const selectionPill = document.getElementById('selectionPill');
+    const selectionText = document.getElementById('selectionText');
+    const colorRibbon = document.getElementById('colorRibbon');
+    const swatchesList = document.getElementById('swatchesList');
+    const btnSwatches = document.getElementById('btnSwatches');
+    const btnStyles = document.getElementById('btnStyles');
+    const copyToast = document.getElementById('copyToast');
+    const toastMessage = document.getElementById('toastMessage');
+
+    // Color conversion helpers
+    function hexToRgb(hex) {
+      const shorthandRegex = /^#?([a-f\d])([a-f\d])([a-f\d])$/i;
+      const fullHex = hex.replace(shorthandRegex, (m, r, g, b) => r + r + g + g + b + b);
+      const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(fullHex);
+      return result ? {
+        r: parseInt(result[1], 16),
+        g: parseInt(result[2], 16),
+        b: parseInt(result[3], 16)
+      } : null;
+    }
+
+    function rgbToHex(r, g, b) {
+      const toHex = (val) => {
+        const hex = Math.round(val).toString(16);
+        return hex.padStart(2, '0');
+      };
+      return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase();
+    }
+
+    // Validation
+    function isValidHex(hex) {
+      return /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/.test(hex);
+    }
+
+    // Generate tints & shades palette list
+    function generatePalette() {
+      const rgb = hexToRgb(state.baseHex);
+      if (!rgb) return;
+
+      const steps = state.steps;
+      const shades = [];
+      const tints = [];
+
+      // Shades (Mix with black)
+      for (let i = steps; i >= 1; i--) {
+        const weight = i / (steps + 1);
+        const r = Math.round(rgb.r * (1 - weight));
+        const g = Math.round(rgb.g * (1 - weight));
+        const b = Math.round(rgb.b * (1 - weight));
+        const percentage = Math.round(weight * 100);
+        const hex = rgbToHex(r, g, b);
+        shades.push({
+          name: `Shade ${percentage}%`,
+          r: r / 255,
+          g: g / 255,
+          b: b / 255,
+          hex: hex
+        });
+      }
+
+      // Base color
+      const baseStep = {
+        name: 'Base',
+        r: rgb.r / 255,
+        g: rgb.g / 255,
+        b: rgb.b / 255,
+        hex: state.baseHex.toUpperCase()
+      };
+
+      // Tints (Mix with white)
+      for (let i = 1; i <= steps; i++) {
+        const weight = i / (steps + 1);
+        const r = Math.round(rgb.r * (1 - weight) + 255 * weight);
+        const g = Math.round(rgb.g * (1 - weight) + 255 * weight);
+        const b = Math.round(rgb.b * (1 - weight) + 255 * weight);
+        const percentage = Math.round(weight * 100);
+        const hex = rgbToHex(r, g, b);
+        tints.push({
+          name: `Tint ${percentage}%`,
+          r: r / 255,
+          g: g / 255,
+          b: b / 255,
+          hex: hex
+        });
+      }
+
+      state.colors = [...shades, baseStep, ...tints];
+      renderPalette();
+    }
+
+    // Render palette preview to UI
+    function renderPalette() {
+      // 1. Ribbon rendering
+      colorRibbon.innerHTML = '';
+      state.colors.forEach(color => {
+        const stepDiv = document.createElement('div');
+        stepDiv.className = 'ribbon-step';
+        stepDiv.style.backgroundColor = color.hex;
+        colorRibbon.appendChild(stepDiv);
+      });
+
+      // 2. Card grid rendering
+      swatchesList.innerHTML = '';
+      state.colors.forEach(color => {
+        const card = document.createElement('div');
+        card.className = 'swatch-card';
+        if (color.name === 'Base') {
+          card.className += ' base-swatch';
+        }
+
+        card.innerHTML = `
+          <div class="swatch-color-preview" style="background-color: ${color.hex}"></div>
+          <div class="swatch-info">
+            <span class="swatch-name">${color.name}</span>
+            <span class="swatch-hex">${color.hex}</span>
+          </div>
+          <div class="swatch-copy-overlay">
+            <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
+            </svg>
+          </div>
+        `;
+
+        card.addEventListener('click', () => {
+          copyToClipboard(color.hex);
+        });
+
+        swatchesList.appendChild(card);
+      });
+    }
+
+    // Copy color and show Toast
+    function copyToClipboard(text) {
+      // Native modern copy method
+      navigator.clipboard.writeText(text).then(() => {
+        showToast(`Copied ${text}!`);
+      }).catch(err => {
+        // Fallback
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          showToast(`Copied ${text}!`);
+        } catch (e) {
+          console.error("Could not copy text", e);
+        }
+        document.body.removeChild(textarea);
+      });
+    }
+
+    function showToast(message) {
+      toastMessage.textContent = message;
+      copyToast.classList.add('show');
+      setTimeout(() => {
+        copyToast.classList.remove('show');
+      }, 2000);
+    }
+
+    // Sync input states
+    function updateColor(hex, triggerOrigin) {
+      // Format hex correctly
+      if (!hex.startsWith('#')) {
+        hex = '#' + hex;
+      }
+      hex = hex.toUpperCase();
+
+      if (isValidHex(hex)) {
+        state.baseHex = hex;
+        colorInput.classList.remove('invalid');
+
+        if (triggerOrigin !== 'input') {
+          colorInput.value = hex;
+        }
+        if (triggerOrigin !== 'picker') {
+          // colorPicker expects 7-char lowercase hex
+          colorPicker.value = hex.toLowerCase();
+        }
+
+        colorSwatch.style.backgroundColor = hex;
+        generatePalette();
+      } else {
+        colorInput.classList.add('invalid');
+      }
+    }
+
+    // Listeners
+    colorInput.addEventListener('input', (e) => {
+      let val = e.target.value;
+      updateColor(val, 'input');
+    });
+
+    colorPicker.addEventListener('input', (e) => {
+      let val = e.target.value;
+      updateColor(val, 'picker');
+    });
+
+    stepsInput.addEventListener('input', (e) => {
+      const val = parseInt(e.target.value, 10);
+      state.steps = val;
+      stepsValue.textContent = val;
+      generatePalette();
+    });
+
+    paletteNameInput.addEventListener('input', (e) => {
+      state.paletteName = e.target.value;
+      paletteNameInput.dataset.userEdited = 'true';
+    });
+
+    // Sync Selection Pill Click
+    selectionPill.addEventListener('click', () => {
+      if (state.detectedFigmaColor) {
+        updateColor(state.detectedFigmaColor, 'external');
+      }
+    });
+
+    // Action clicks
+    btnSwatches.addEventListener('click', () => {
+      parent.postMessage({
+        pluginMessage: {
+          type: 'create-swatches',
+          colors: state.colors,
+          paletteName: state.paletteName || 'Palette'
+        }
+      }, '*');
+    });
+
+    btnStyles.addEventListener('click', () => {
+      parent.postMessage({
+        pluginMessage: {
+          type: 'create-styles',
+          colors: state.colors,
+          paletteName: state.paletteName || 'Palette'
+        }
+      }, '*');
+    });
+
+    // Setup initial state
+    updateColor(state.baseHex, 'external');
+
+    // Communicate with Figma backend
+    window.addEventListener('message', (event) => {
+      const msg = event.data.pluginMessage;
+      if (!msg) return;
+
+      if (msg.type === 'selection-color') {
+        if (msg.hex) {
+          state.detectedFigmaColor = msg.hex;
+          selectionText.textContent = `Sync selection (${msg.hex})`;
+          selectionPill.style.display = 'inline-flex';
+        } else {
+          state.detectedFigmaColor = null;
+          selectionPill.style.display = 'none';
+        }
+      }
+    });
+
+    // Notify backend that UI is ready
+    parent.postMessage({ pluginMessage: { type: 'ready' } }, '*');
+  </script>
+</body>
+</html>
